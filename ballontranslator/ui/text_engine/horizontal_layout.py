@@ -921,18 +921,8 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
             self.available_height = new_height
             self._emit_size_enlarged()
 
-        if self.flow_profile is None and doc.defaultTextOption().alignment() == Qt.AlignmentFlag.AlignCenter:
-            block = doc.firstBlock()
-            y_offset = (self.max_height - new_height) / 2 - doc_margin
-            while block.isValid():
-                tl = block.layout()
-                for ii in range(tl.lineCount()):
-                    line = tl.lineAt(ii)
-                    line_pos = line.position()
-                    line_pos.setY(y_offset + line_pos.y())
-                    line.setPosition(line_pos)
-                block = block.next()
-            self._translate_space_rows_y(y_offset)
+        # Horizontal alignment must not change the vertical origin. Keep the
+        # same top anchor for left, center and right; the user can move the box.
 
         self._refresh_annotation_ink_bounds()
 
