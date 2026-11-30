@@ -2278,6 +2278,9 @@ class TextBlkItem(QGraphicsTextItem):
         self.fontformat.alignment = value
         option.setAlignment(qt_align_flag)
         doc.setDefaultTextOption(option)
+        # A custom document layout cannot rely on Qt's default-option change
+        # notification to rebuild existing QTextLines on every Qt version.
+        self.layout.reLayoutEverything()
         return True
 
     def setAlignment(self, value, restore_cursor=False, repaint_background=True, *args, **kwargs):
