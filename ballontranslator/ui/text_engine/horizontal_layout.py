@@ -1026,7 +1026,9 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
         self._ruby_metrics.append(ruby_metrics)
 
         option = doc.defaultTextOption()
-        # maybe an option for it
+        # Preserve Qt's paragraph direction (including mixed Hebrew/Latin text)
+        # when replacing the native block layout options. Never reverse strings.
+        option.setTextDirection(block.textDirection())
         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         tl.setTextOption(option)
         font = block.charFormat().font()
