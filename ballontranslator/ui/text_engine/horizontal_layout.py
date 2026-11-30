@@ -1029,6 +1029,11 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
         # Preserve Qt's paragraph direction (including mixed Hebrew/Latin text)
         # when replacing the native block layout options. Never reverse strings.
         option.setTextDirection(block.textDirection())
+        # The toolbar exposes physical left/right alignment, not logical
+        # leading/trailing alignment. Qt otherwise mirrors these in RTL.
+        alignment = option.alignment()
+        if alignment & (Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignRight):
+            option.setAlignment(alignment | Qt.AlignmentFlag.AlignAbsolute)
         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         tl.setTextOption(option)
         font = block.charFormat().font()
