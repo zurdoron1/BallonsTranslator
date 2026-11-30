@@ -25,6 +25,7 @@ NAME_IDS = {
 WINDOWS_LANGS = {
     0x0404: 'zh-TW',
     0x0409: 'en-US',
+    0x040D: 'he-IL',
     0x0411: 'ja-JP',
     0x0412: 'ko-KR',
     0x0804: 'zh-CN',
