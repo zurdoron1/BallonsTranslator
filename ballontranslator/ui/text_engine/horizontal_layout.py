@@ -1006,7 +1006,8 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
         # again for every wrapped line. It lives only for this layout pass.
         block_text = block.text()
         block_text_length = _utf16_length(block_text)
-        if self._reuse_plain_line(block, block_text, block_text_length):
+        rtl = block.textDirection() == Qt.LayoutDirection.RightToLeft
+        if not rtl and self._reuse_plain_line(block, block_text, block_text_length):
             return 1
         self._plain_line_cache.pop(block.blockNumber(), None)
         block.clearLayout()
@@ -1155,6 +1156,17 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
                 self.flow_line += 1
                 self.flow_actual_ends.append(block.position() + line.textStart() + line.textLength())
             line.setPosition(QPointF(line_x_offset, line_y_offset + dy))
+            if rtl and shared_space_row is None:
+                # Measure the actual shaped line, then anchor it physically
+                # inside its slot. This works even when Qt ignores the
+                # alignment option of a document-owned QTextLayout.
+                slot_width = (self.flow_rect(self.flow_line - 1).width()
+                              if self.flow_profile is not None else self.available_width)
+                rect = line.naturalTextRect()
+                align = int(self.fontformat.alignment)
+                free = max(0.0, slot_width - rect.width())
+                target = line_x_offset + (free / 2 if align == 1 else free if align == 2 else 0.0)
+                line.setPosition(QPointF(line.x() + target - rect.left(), line.y()))
             relocated_start, relocated_spaces = self._trailing_space_layout(
                 block, line, block_text
             )
