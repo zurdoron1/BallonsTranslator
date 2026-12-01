@@ -1141,6 +1141,9 @@ class SceneTextManager(QObject):
             blk_item = self.textblk_item_list[idx]
             self.canvas.gv.ensureVisible(blk_item)
             self.txtblkShapeControl.setBlkItem(blk_item)
+            # The side editor owns the active formatting target even when
+            # the canvas item itself has no keyboard focus or selection.
+            self.formatpanel.set_textblk_item(blk_item)
 
     def on_textedit_redo(self):
         self.canvas.redo_textedit()
