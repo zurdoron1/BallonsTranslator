@@ -441,29 +441,37 @@ class MainWindow(mainwindow_cls):
         self.st_manager.textEditList.clearAllSelected()
         self.st_manager.txtblkShapeControl.setBlkItem(None)
         self.st_manager.formatpanel.set_textblk_item()
-        if self.bottomBar.textblockChecker.isChecked():
-            self.bottomBar.textblockChecker.click()
+        self.bottomBar.textblockChecker.setChecked(False)
+        self.setTextBlockMode()
+        self.canvas.set_primary_selected_text_item(None)
 
     def hebrew_select_erase(self):
         if self.imgtrans_proj.directory is None:
             return
         self.hebrew_finish_edit()
-        if not self.bottomBar.paintChecker.isChecked():
-            self.shortcutDrawboard()
-        if not self.drawingPanel.rectTool.isChecked():
-            self.drawingPanel.rectTool.setChecked(True)
+        self.bottomBar.paintChecker.setChecked(True)
+        self.bottomBar.texteditChecker.setChecked(False)
+        self.bottomBar.onPaintCheckerPressed()
+        self.drawingPanel.rectTool.setChecked(True)
+        # Reapply the tool even if its checkbox was already checked: switching
+        # to text mode resets canvas.image_edit_mode to NONE.
+        self.drawingPanel.on_use_recttool()
+        self.canvas.gv.setFocus()
 
     def hebrew_text_mode(self):
         if self.imgtrans_proj.directory is None:
             return
-        if not self.bottomBar.texteditChecker.isChecked():
-            self.shortcutTextedit()
+        self.bottomBar.texteditChecker.setChecked(True)
+        self.bottomBar.paintChecker.setChecked(False)
+        self.bottomBar.onTextEditCheckerPressed()
 
     def hebrew_new_text(self):
         self.hebrew_finish_edit()
         self.hebrew_text_mode()
-        if self.bottomBar.texteditChecker.isChecked() and not self.bottomBar.textblockChecker.isChecked():
-            self.shortcutTextblock()
+        if self.bottomBar.texteditChecker.isChecked():
+            self.bottomBar.textblockChecker.setChecked(True)
+            self.setTextBlockMode()
+            self.canvas.gv.setFocus()
 
     def hebrew_move_page(self, delta):
         # Unlike A/D, these buttons always navigate pages, not text blocks.
