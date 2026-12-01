@@ -1185,6 +1185,20 @@ class MainWindow(mainwindow_cls):
             'B': partial(self.drawingPanel.shortcutSetCurrentToolByName, 'pen', QKEY.Key_B),
         }
         self.hebrew_edit_shortcuts = []
+        if shared.ON_WINDOWS:
+            # Windows virtual-key codes identify the physical Latin key even
+            # when Qt delivers Hebrew characters under the current layout.
+            self._physical_shift_actions = {ord(key): callback for key, callback in shifted_actions.items()}
+            self._physical_ctrl_actions = {
+                ord('S'): self.manual_save,
+                ord('Z'): self.on_undo,
+                ord('Y'): self.on_redo,
+                ord('B'): self.shortcutBold,
+                ord('I'): self.shortcutItalic,
+                ord('U'): self.shortcutUnderline,
+            }
+            self.app.installEventFilter(self)
+            return
         for key, callback in shifted_actions.items():
             for alias in (key, hebrew_keys[key]):
                 shortcut = QShortcut(QKeySequence('Shift+' + alias), self)
@@ -1201,6 +1215,31 @@ class MainWindow(mainwindow_cls):
             shortcut = QShortcut(QKeySequence('Ctrl+' + alias), self)
             shortcut.activated.connect(callback)
             self.hebrew_edit_shortcuts.append(shortcut)
+
+    def eventFilter(self, watched, event):
+        if (shared.ON_WINDOWS
+                and hasattr(self, '_physical_shift_actions')
+                and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress)
+                and isinstance(watched, QWidget)
+                and (watched is self or self.isAncestorOf(watched))
+                and QApplication.activeModalWidget() is None
+                and QApplication.activePopupWidget() is None
+                and self.centralStackWidget.currentIndex() == 0):
+            modifiers = event.modifiers()
+            key = int(event.nativeVirtualKey())
+            callback = None
+            if modifiers == Qt.KeyboardModifier.ShiftModifier:
+                callback = self._physical_shift_actions.get(key)
+            elif modifiers == Qt.KeyboardModifier.ControlModifier:
+                callback = self._physical_ctrl_actions.get(key)
+            elif modifiers == Qt.KeyboardModifier.NoModifier and event.key() == Qt.Key.Key_Escape:
+                callback = self.shortcutEscape
+            if callback is not None:
+                event.accept()
+                if event.type() == QEvent.Type.KeyPress and not event.isAutoRepeat():
+                    callback()
+                return True
+        return super().eventFilter(watched, event)
 
     def shortcutNext(self):
         sender: QShortcut = self.sender()
