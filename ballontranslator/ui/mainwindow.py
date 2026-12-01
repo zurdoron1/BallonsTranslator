@@ -404,16 +404,16 @@ class MainWindow(mainwindow_cls):
         layout.setContentsMargins(8, 4, 8, 4)
         layout.setSpacing(5)
         actions = (
-            ("סימון למחיקה", "Choose rectangle inpaint tool", self.hebrew_select_erase),
-            ("מחק כיתוב", "Apply Inpaint to selected rectangle", self.shortcutSpace),
-            ("עריכת טקסט", "Enter text editing mode", self.hebrew_text_mode),
-            ("תיבת טקסט חדשה", "Right-drag inside the bubble to create text", self.hebrew_new_text),
-            ("בטל", "Undo", self.on_undo),
-            ("בצע שוב", "Redo", self.on_redo),
-            ("מקור / תוצאה", "Toggle original and edited layers", self.bottomBar.toggle_layer_opacity),
-            ("שמור", "Save project and result image", self.manual_save),
-            ("תמונה קודמת", "Save and go to previous image", lambda: self.hebrew_move_page(-1)),
-            ("תמונה הבאה", "Save and go to next image", lambda: self.hebrew_move_page(1)),
+            ("סימון למחיקה  (Shift+R)", "Choose rectangle inpaint tool", self.hebrew_select_erase),
+            ("מחק כיתוב  (Space)", "Apply Inpaint to selected rectangle", self.shortcutSpace),
+            ("עריכת טקסט  (Shift+T)", "Enter text editing mode", self.hebrew_text_mode),
+            ("תיבת טקסט חדשה  (Shift+W)", "Right-drag inside the bubble to create text", self.hebrew_new_text),
+            ("בטל  (Ctrl+Z)", "Undo", self.on_undo),
+            ("בצע שוב  (Ctrl+Y)", "Redo", self.on_redo),
+            ("מקור / תוצאה  (Shift+O)", "Toggle original and edited layers", self.bottomBar.toggle_layer_opacity),
+            ("שמור  (Ctrl+S)", "Save project and result image", self.manual_save),
+            ("תמונה קודמת  (Shift+A)", "Save and go to previous image", lambda: self.hebrew_move_page(-1)),
+            ("תמונה הבאה  (Shift+D)", "Save and go to next image", lambda: self.hebrew_move_page(1)),
         )
         for label, tip, callback in actions:
             button = QPushButton(label, bar)
@@ -1136,6 +1136,42 @@ class MainWindow(mainwindow_cls):
                 key,
             ))
             self.drawingPanel.setShortcutTip(tool_name, shortcut_key)
+
+        # Shift aliases work with either Latin or Hebrew keyboard layout.
+        # Do not bind unmodified Hebrew letters: they are normal text input.
+        hebrew_keys = {
+            'W': "'", 'T': 'א', 'P': 'פ', 'R': 'ר', 'A': 'ש',
+            'D': 'ג', 'O': 'ם', 'H': 'י', 'J': 'ח', 'B': 'נ',
+        }
+        shifted_actions = {
+            'W': self.hebrew_new_text,
+            'T': self.hebrew_text_mode,
+            'P': self.shortcutDrawboard,
+            'R': self.hebrew_select_erase,
+            'A': lambda: self.hebrew_move_page(-1),
+            'D': lambda: self.hebrew_move_page(1),
+            'O': self.bottomBar.toggle_layer_opacity,
+            'H': partial(self.drawingPanel.shortcutSetCurrentToolByName, 'hand', QKEY.Key_H),
+            'J': partial(self.drawingPanel.shortcutSetCurrentToolByName, 'inpaint', QKEY.Key_J),
+            'B': partial(self.drawingPanel.shortcutSetCurrentToolByName, 'pen', QKEY.Key_B),
+        }
+        self.hebrew_edit_shortcuts = []
+        for key, callback in shifted_actions.items():
+            for alias in (key, hebrew_keys[key]):
+                shortcut = QShortcut(QKeySequence('Shift+' + alias), self)
+                shortcut.activated.connect(callback)
+                self.hebrew_edit_shortcuts.append(shortcut)
+
+        # Hebrew equivalents of the existing Ctrl shortcuts.
+        for alias, callback in (
+            ('ד', self.manual_save), ('ז', self.on_undo),
+            ('ט', self.on_redo), ('ש', self.shortcutSelectAll),
+            ('נ', self.shortcutBold), ('ן', self.shortcutItalic),
+            ('ו', self.shortcutUnderline), ('ג', self.shortcutCtrlD),
+        ):
+            shortcut = QShortcut(QKeySequence('Ctrl+' + alias), self)
+            shortcut.activated.connect(callback)
+            self.hebrew_edit_shortcuts.append(shortcut)
 
     def shortcutNext(self):
         sender: QShortcut = self.sender()
