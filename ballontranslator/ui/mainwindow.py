@@ -1723,6 +1723,10 @@ class MainWindow(mainwindow_cls):
             self.canvas.setPaintMode(False)
             self.rightComicTransStackPanel.setHidden(True)
         self.st_manager.setTextEditMode(False)
+        if self.bottomBar.paintChecker.isChecked():
+            # Keep completed text visible while cleaning another bubble.
+            # Disable text interaction through the normal paint-mode handlers.
+            self.canvas.textLayer.show()
 
     def setTextEditMode(self):
         if self.bottomBar.texteditChecker.isChecked():
