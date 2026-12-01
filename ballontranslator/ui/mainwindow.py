@@ -8,7 +8,7 @@ import time
 
 from tqdm import tqdm
 from qtpy.QtWidgets import QAction, QFileDialog, QMenu, QHBoxLayout, QVBoxLayout, QApplication, QStackedWidget, QSplitter, QListWidget, QShortcut, QListWidgetItem, QMessageBox, QTextEdit, QPlainTextEdit, QDialog, QWidget, QColorDialog
-from qtpy.QtCore import Qt, QPoint, QSize, QEvent, Signal, QTimer
+from qtpy.QtCore import Qt, QPoint, QRectF, QSize, QEvent, Signal, QTimer
 from qtpy.QtGui import QContextMenuEvent, QTextCursor, QGuiApplication, QIcon, QCloseEvent, QKeySequence, QPainter, QClipboard, QColor
 
 from ballontranslator.utils.logger import logger as LOGGER
@@ -338,6 +338,8 @@ class MainWindow(mainwindow_cls):
         self.canvas.toggle_layer_opacity.connect(self.bottomBar.toggle_layer_opacity)
         
         self.drawingPanel = DrawingPanel(self.canvas)
+        self._hebrew_clean_write = False
+        self.drawingPanel.rectangle_cleaned.connect(self.hebrew_rectangle_cleaned)
         self.textPanel = TextPanel(self.app)
         self.textPanel.formatpanel.foldTextBtn.checkStateChanged.connect(self.fold_textarea)
         self.textPanel.formatpanel.sourceBtn.checkStateChanged.connect(self.show_source_text)
@@ -405,6 +407,7 @@ class MainWindow(mainwindow_cls):
         layout.setSpacing(5)
         actions = (
             ("סיים עריכה  (Esc)", "Finish editing and clear selection without deleting text", self.hebrew_finish_edit),
+            ("ניקוי וכתיבה  (F4)", "Clean a rectangle, then type in the same area", self.hebrew_clean_write),
             ("סימון למחיקה  (Shift+R)", "Choose rectangle inpaint tool", self.hebrew_select_erase),
             ("מחק כיתוב  (Space)", "Apply Inpaint to selected rectangle", self.shortcutSpace),
             ("עריכת טקסט  (Shift+T)", "Enter text editing mode", self.hebrew_text_mode),
@@ -427,6 +430,7 @@ class MainWindow(mainwindow_cls):
         return bar
 
     def hebrew_finish_edit(self):
+        self._hebrew_clean_write = False
         item = self.canvas.editing_textblkitem
         if item is not None and item.isEditing():
             item.endEdit()
@@ -458,7 +462,40 @@ class MainWindow(mainwindow_cls):
         self.drawingPanel.on_use_recttool()
         self.canvas.gv.setFocus()
 
+    def hebrew_clean_write(self):
+        if self.imgtrans_proj.directory is None or not self.imgtrans_proj.img_valid:
+            return
+        self.hebrew_select_erase()
+        self._hebrew_clean_write = True
+
+    def hebrew_rectangle_cleaned(self, rect):
+        if not self._hebrew_clean_write:
+            return
+        page = (self.imgtrans_proj.directory, self.imgtrans_proj.current_img)
+        rect = QRectF(rect)
+        QTimer.singleShot(0, lambda: self.hebrew_create_cleaned_text(rect, page))
+
+    def hebrew_create_cleaned_text(self, rect, page):
+        if (not self._hebrew_clean_write
+                or page != (self.imgtrans_proj.directory, self.imgtrans_proj.current_img)
+                or not self.drawingPanel.isVisible()):
+            self._hebrew_clean_write = False
+            return
+        self._hebrew_clean_write = False
+        self.hebrew_text_mode()
+        self.bottomBar.textblockChecker.setChecked(False)
+        self.setTextBlockMode()
+        count = len(self.st_manager.textblk_item_list)
+        self.st_manager.onEndCreateTextBlock(rect)
+        if len(self.st_manager.textblk_item_list) > count:
+            editor = self.st_manager.pairwidget_list[-1].e_trans
+            editor.setFocus()
+            cursor = editor.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            editor.setTextCursor(cursor)
+
     def hebrew_text_mode(self):
+        self._hebrew_clean_write = False
         if self.imgtrans_proj.directory is None:
             return
         self.bottomBar.texteditChecker.setChecked(True)
@@ -1138,6 +1175,9 @@ class MainWindow(mainwindow_cls):
         shortcutSelectAll = QShortcut(QKeySequence.StandardKey.SelectAll, self)
         shortcutSelectAll.activated.connect(self.shortcutSelectAll)
 
+        self.clean_write_shortcut = QShortcut(QKeySequence("F4"), self)
+        self.clean_write_shortcut.activated.connect(self.hebrew_clean_write)
+
         shortcutEscape = QShortcut(QKeySequence("Escape"), self)
         shortcutEscape.activated.connect(self.shortcutEscape)
 
@@ -1234,6 +1274,8 @@ class MainWindow(mainwindow_cls):
                 callback = self._physical_ctrl_actions.get(key)
             elif modifiers == Qt.KeyboardModifier.NoModifier and event.key() == Qt.Key.Key_Escape:
                 callback = self.shortcutEscape
+            elif modifiers == Qt.KeyboardModifier.NoModifier and event.key() == Qt.Key.Key_F4:
+                callback = self.hebrew_clean_write
             if callback is not None:
                 event.accept()
                 if event.type() == QEvent.Type.KeyPress and not event.isAutoRepeat():
