@@ -382,6 +382,7 @@ class MainWindow(mainwindow_cls):
 
         mainVBoxLayout = QVBoxLayout(self)
         mainVBoxLayout.addWidget(self.titleBar)
+        mainVBoxLayout.addWidget(self.build_hebrew_edit_toolbar())
         mainVBoxLayout.addLayout(mainHLayout)
         mainVBoxLayout.addWidget(self.bottomBar)
         margin = mainVBoxLayout.contentsMargins()
@@ -394,6 +395,65 @@ class MainWindow(mainwindow_cls):
         self.comicTransSplitter.setStretchFactor(1, 10)
         self.comicTransSplitter.setStretchFactor(2, 1)
         self.imgtrans_progress_msgbox = ImgtransProgressMessageBox(self)
+    def build_hebrew_edit_toolbar(self):
+        from qtpy.QtWidgets import QPushButton
+
+        bar = QWidget(self)
+        bar.setObjectName("HebrewEditToolbar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(8, 4, 8, 4)
+        layout.setSpacing(5)
+        actions = (
+            ("סימון למחיקה", "Choose rectangle inpaint tool", self.hebrew_select_erase),
+            ("מחק כיתוב", "Apply Inpaint to selected rectangle", self.shortcutSpace),
+            ("עריכת טקסט", "Enter text editing mode", self.hebrew_text_mode),
+            ("תיבת טקסט חדשה", "Right-drag inside the bubble to create text", self.hebrew_new_text),
+            ("בטל", "Undo", self.on_undo),
+            ("בצע שוב", "Redo", self.on_redo),
+            ("מקור / תוצאה", "Toggle original and edited layers", self.bottomBar.toggle_layer_opacity),
+            ("שמור", "Save project and result image", self.manual_save),
+            ("תמונה קודמת", "Save and go to previous image", lambda: self.hebrew_move_page(-1)),
+            ("תמונה הבאה", "Save and go to next image", lambda: self.hebrew_move_page(1)),
+        )
+        for label, tip, callback in actions:
+            button = QPushButton(label, bar)
+            button.setToolTip(tip)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            button.clicked.connect(lambda checked=False, fn=callback: fn())
+            layout.addWidget(button)
+        layout.addStretch(1)
+        self.centralStackWidget.currentChanged.connect(lambda index: bar.setVisible(index == 0))
+        return bar
+
+    def hebrew_select_erase(self):
+        if self.imgtrans_proj.directory is None:
+            return
+        if not self.bottomBar.paintChecker.isChecked():
+            self.shortcutDrawboard()
+        if not self.drawingPanel.rectTool.isChecked():
+            self.drawingPanel.rectTool.setChecked(True)
+
+    def hebrew_text_mode(self):
+        if self.imgtrans_proj.directory is None:
+            return
+        if not self.bottomBar.texteditChecker.isChecked():
+            self.shortcutTextedit()
+
+    def hebrew_new_text(self):
+        self.hebrew_text_mode()
+        if self.bottomBar.texteditChecker.isChecked() and not self.bottomBar.textblockChecker.isChecked():
+            self.shortcutTextblock()
+
+    def hebrew_move_page(self, delta):
+        # Unlike A/D, these buttons always navigate pages, not text blocks.
+        index = self.pageList.currentIndex()
+        if not index.isValid():
+            return
+        row = index.row() + delta
+        if 0 <= row < self.pageList.count():
+            self.manual_save()
+            self.pageList.setCurrentRow(row)
+
     def on_finish_settranslator(self):
         module_manager = self.module_manager
         translator = module_manager.translator
