@@ -404,6 +404,7 @@ class MainWindow(mainwindow_cls):
         layout.setContentsMargins(8, 4, 8, 4)
         layout.setSpacing(5)
         actions = (
+            ("סיים עריכה  (Esc)", "Finish editing and clear selection without deleting text", self.hebrew_finish_edit),
             ("סימון למחיקה  (Shift+R)", "Choose rectangle inpaint tool", self.hebrew_select_erase),
             ("מחק כיתוב  (Space)", "Apply Inpaint to selected rectangle", self.shortcutSpace),
             ("עריכת טקסט  (Shift+T)", "Enter text editing mode", self.hebrew_text_mode),
@@ -425,9 +426,28 @@ class MainWindow(mainwindow_cls):
         self.centralStackWidget.currentChanged.connect(lambda index: bar.setVisible(index == 0))
         return bar
 
+    def hebrew_finish_edit(self):
+        item = self.canvas.editing_textblkitem
+        if item is not None and item.isEditing():
+            item.endEdit()
+        editor = self.app.focusWidget()
+        if isinstance(editor, (SourceTextEdit, TransTextEdit)):
+            cursor = editor.textCursor()
+            cursor.clearSelection()
+            editor.setTextCursor(cursor)
+            editor.clearFocus()
+        self.canvas.gv.setFocus()
+        self.st_manager.set_blkitems_selection(False)
+        self.st_manager.textEditList.clearAllSelected()
+        self.st_manager.txtblkShapeControl.setBlkItem(None)
+        self.st_manager.formatpanel.set_textblk_item()
+        if self.bottomBar.textblockChecker.isChecked():
+            self.bottomBar.textblockChecker.click()
+
     def hebrew_select_erase(self):
         if self.imgtrans_proj.directory is None:
             return
+        self.hebrew_finish_edit()
         if not self.bottomBar.paintChecker.isChecked():
             self.shortcutDrawboard()
         if not self.drawingPanel.rectTool.isChecked():
@@ -440,6 +460,7 @@ class MainWindow(mainwindow_cls):
             self.shortcutTextedit()
 
     def hebrew_new_text(self):
+        self.hebrew_finish_edit()
         self.hebrew_text_mode()
         if self.bottomBar.texteditChecker.isChecked() and not self.bottomBar.textblockChecker.isChecked():
             self.shortcutTextblock()
@@ -1678,12 +1699,8 @@ class MainWindow(mainwindow_cls):
             return
         if self.canvas.search_widget.isVisible():
             self.canvas.search_widget.hide()
-        elif self.canvas.editing_textblkitem is not None and self.canvas.editing_textblkitem.isEditing():
-            self.canvas.editing_textblkitem.endEdit()
         else:
-            editor = self.app.focusWidget()
-            if isinstance(editor, SourceTextEdit):
-                editor.clearFocus()
+            self.hebrew_finish_edit()
 
     def setPaintMode(self):
         if self.bottomBar.paintChecker.isChecked():
