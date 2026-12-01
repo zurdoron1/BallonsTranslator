@@ -1284,7 +1284,11 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
             self._paint_ruby_selection_backgrounds(
                 painter, block, context
             )
-            if render_delegate is None:
+            # Preserve native Qt shaping and visual glyph order for RTL text.
+            # The custom per-span renderer is bypassed for ordinary RTL blocks.
+            native_rtl = (block.textDirection() == Qt.LayoutDirection.RightToLeft
+                          and not self._ruby_metrics[block.blockNumber()])
+            if render_delegate is None or native_rtl:
                 selections = []
                 for sel in context.selections:
                     selStart = sel.cursor.selectionStart() - blpos
@@ -1350,7 +1354,7 @@ class HorizontalTextDocumentLayout(SceneTextLayout):
                         layout.lineAt(index).textLength() >= 128
                         for index in range(layout.lineCount())
                     )
-                    if long_native_line:
+                    if long_native_line and not native_rtl:
                         draw_native_layout(layout, painter, selections, clip)
                     else:
                         layout.draw(painter, QPointF(), selections, clip)
