@@ -662,6 +662,7 @@ class DrawingPanel(Widget):
 
     scale_tool_pos: QPointF = None
     inpainter_config_requested = Signal()
+    rectangle_cleaned = Signal(QRectF)
 
     def __init__(self, canvas: Canvas, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -1366,8 +1367,13 @@ class DrawingPanel(Widget):
         inpaint_rect = inpaint_dict['inpaint_rect']
         mask_array = self.canvas.imgtrans_proj.mask_array
         mask = cv2.bitwise_or(inpaint_dict['mask'], mask_array[inpaint_rect[1]: inpaint_rect[3], inpaint_rect[0]: inpaint_rect[2]])
+        request = self.rect_inpaint_dict
+        completed_rect = (request is not None and tuple(request['inpaint_rect']) == tuple(inpaint_rect))
         self.canvas.push_undo_command(InpaintUndoCommand(self.canvas, inpainted, mask, inpaint_rect))
         self._finish_inpaint()
+        if completed_rect:
+            x1, y1, x2, y2 = inpaint_rect
+            self.rectangle_cleaned.emit(QRectF(x1, y1, x2 - x1, y2 - y1))
 
     def on_inpaint_failed(self) -> None:
         self._finish_inpaint()
@@ -1582,6 +1588,7 @@ class DrawingPanel(Widget):
             LOGGER.info('Draw inpaint completed: background fill, rectangle=%s, use_mask=True',
                         inpaint_dict['inpaint_rect'])
             self._finish_inpaint()
+            self.rectangle_cleaned.emit(QRectF(x1, y1, x2 - x1, y2 - y1))
         else:
             self.runInpaint(inpaint_dict=inpaint_dict)
 
